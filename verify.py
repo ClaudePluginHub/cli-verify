@@ -360,8 +360,15 @@ def check_attempt(claude: str, target: dict, os_name: str) -> dict:
             return done(classify_add_failure(output), output)
         for dep in deps:
             installed = run(["plugin", "install", dep["installArg"], "--json"])
-            if classify_install(parse_install(installed.stdout), installed.stdout + installed.stderr) != "installed":
-                return dependency_failed(f"install {dep['installArg']}", installed.stdout + installed.stderr)
+            result = parse_install(installed.stdout)
+            output = installed.stdout + installed.stderr
+            outcome = classify_install(result, output)
+            if outcome == "command_source_refused":
+                # Retrying unattended cannot approve a local command. Keep the dependency visible.
+                reason = result.get("message") or output
+                return done(outcome, f"Dependency {dep['installArg']}: {reason}")
+            if outcome != "installed":
+                return dependency_failed(f"install {dep['installArg']}", output)
         installed = run(["plugin", "install", target["installArg"], "--json"])
         result = parse_install(installed.stdout)
         outcome = classify_install(result, installed.stdout + installed.stderr)

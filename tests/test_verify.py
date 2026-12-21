@@ -215,14 +215,14 @@ class DependencyStepsTest(unittest.TestCase):
               "deps": [{"addArg": "anthropics/skills", "installArg": "pdf@anthropic-agent-skills"},
                        {"addArg": "anthropics/skills", "installArg": "docx@anthropic-agent-skills"}]}
 
-    def run_with(self, fail=None):
+    def run_with(self, fail=None, failure_stdout=""):
         calls = []
 
         def run_cli(argv, env, root):
             args = argv[1:]
             calls.append(" ".join(args))
             if fail and " ".join(args).startswith(fail):
-                return subprocess.CompletedProcess(argv, 1, "", "✘ not found")
+                return subprocess.CompletedProcess(argv, 1, failure_stdout, "✘ not found")
             if args[:2] == ["plugin", "install"]:
                 return subprocess.CompletedProcess(argv, 0, '{"command": "install", "outcome": "ok"}', "")
             if args == ["plugin", "list", "--json"]:
@@ -251,6 +251,20 @@ class DependencyStepsTest(unittest.TestCase):
                 self.assertEqual(result["outcome"], "error")
                 self.assertTrue(result["message"].startswith("dependency step failed: claude plugin "))
                 self.assertNotIn("plugin install a@tools --json", calls)
+
+    def test_dependency_command_stops_before_the_plugin_without_retrying_as_a_network_error(self):
+        for reason in ("requires confirmation", 'mode "link" is not supported on Windows'):
+            refusal = json.loads(COMMAND_SOURCE)
+            refusal.update(plugin="docx@anthropic-agent-skills", message=reason)
+            with self.subTest(reason=reason):
+                result, calls = self.run_with(fail="plugin install docx@", failure_stdout=json.dumps(refusal))
+                self.assertEqual(result["outcome"], "command_source_refused")
+                self.assertEqual(result["message"], f"Dependency docx@anthropic-agent-skills: {reason}")
+                self.assertEqual(calls[-1], "plugin install docx@anthropic-agent-skills --json")
+
+    def test_dependency_manifest_refusal_does_not_blame_the_plugin(self):
+        result, _ = self.run_with(fail="plugin install docx@", failure_stdout=REFUSED)
+        self.assertEqual(result["outcome"], "error")
 
     def test_plan_carries_the_steps(self):
         work = verify.plan([{**self.target, "last": {}}], "2.1.312")["work"]
