@@ -12,8 +12,9 @@ itself has confirmed the refusal.
 - **Dependencies in another marketplace:** when the site sends a target's `deps` (only from the
   plugin author's own README, or Anthropic's `anthropics` repo for a reserved marketplace name), the
   runner adds those marketplaces first, then the plugin's, then installs each dependency and the
-  plugin: the steps the plugin page shows. A failed dependency step is reported as `error`, never
-  as a refusal of the plugin.
+  plugin, following the steps on the plugin page. When Claude Code declines a dependency's local
+  command (`command_source_refused`), the check stops and names the dependency. Other dependency
+  failures are reported as `error`. Neither outcome triggers a plugin refusal alert.
 - **What it reports:** per plugin and OS, the outcome (`installed`, `load_warnings` when Claude Code
   loads the plugin but drops a part, `load_refused` when it loads none of it, `dependency_missing`
   when a dependency the commands didn't install keeps it from loading, `load_errors` for an
